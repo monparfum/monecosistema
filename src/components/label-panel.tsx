@@ -35,6 +35,14 @@ type Quote = Awaited<ReturnType<typeof quoteLabel>>;
 const BOX = [["length", "Comprimento (cm)"], ["width", "Largura (cm)"], ["height", "Altura (cm)"], ["weight", "Peso (kg)"]] as const;
 type BoxKey = (typeof BOX)[number][0];
 
+// Embalagens padrão da MON (medidas e peso máximo estimado passados pela Daniela em 11/2026)
+// shortcut: Média e Pequena vieram com as mesmas medidas (só o peso muda); corrigir aqui quando a MON confirmar
+const CAIXAS: { nome: string; cabe: string; box: Record<BoxKey, string> }[] = [
+  { nome: "Pequena", cabe: "Somente perfume e coisas leves", box: { length: "19.5", width: "17", height: "7.5", weight: "0.5" } },
+  { nome: "Média", cabe: "Uma caixa grande e uma baixa, ou duas baixas, ou uma pequena e uma baixa", box: { length: "19.5", width: "17", height: "7.5", weight: "2" } },
+  { nome: "Grande", cabe: "2 caixas grandes, 1 pequena e uma baixa", box: { length: "40", width: "40", height: "30", weight: "3.5" } },
+];
+
 // Etiqueta do pedido: confere a caixa, cota as transportadoras, compra e abre o PDF
 export function LabelPanel({ orderId, onDone }: { orderId: string; onDone: () => void }) {
   const [box, setBox] = useState<Record<BoxKey, string>>({ length: "", width: "", height: "", weight: "" });
@@ -74,6 +82,15 @@ export function LabelPanel({ orderId, onDone }: { orderId: string; onDone: () =>
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">Todos os itens do pedido vão em uma caixa só. Confira as medidas e o peso da caixa que você vai usar (em branco = soma dos produtos).</p>
+      <div className="flex gap-2 flex-wrap" role="group" aria-label="Embalagens da MON">
+        {CAIXAS.map((c) => (
+          <button key={c.nome} type="button" className="border border-border px-3 py-2 text-xs hover:border-foreground" title={c.cabe}
+            onClick={() => { setBox(c.box); setQuote(null); }}>
+            <b>{c.nome}</b> · {c.box.length}×{c.box.width}×{c.box.height} cm · {c.box.weight} kg
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted-foreground">O peso da embalagem é o máximo estimado. Se pesou a caixa, troque pelo peso real.</p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {BOX.map(([k, label]) => (
           <label key={k} className="block text-[11px] text-muted-foreground space-y-1">{label}
