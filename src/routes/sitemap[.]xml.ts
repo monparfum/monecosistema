@@ -21,7 +21,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         const urls: { loc: string; lastmod?: string }[] = STATIC.map((p) => ({ loc: p }));
         for (const p of products.data ?? []) {
           const kind = (p.details as { kind?: string } | null)?.kind;
-          urls.push({ loc: kind === "curso" ? `/cursos/${p.slug}` : `/produtos/${p.slug}` });
+          urls.push({ loc: kind === "curso" ? `/${(p.details as { gratis?: boolean } | null)?.gratis ? "gratis" : "cursos"}/${p.slug}` : `/produtos/${p.slug}` });
         }
         for (const c of cats.data ?? []) urls.push({ loc: `${BASE[c.kind as keyof typeof BASE]}/categoria/${c.slug}` });
         for (const p of posts.data ?? []) urls.push({ loc: `${BASE[p.kind as keyof typeof BASE]}/${p.slug}`, lastmod: p.updated_at });

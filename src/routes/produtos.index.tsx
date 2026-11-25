@@ -17,14 +17,14 @@ export const Route = createFileRoute("/produtos/")({
       {
         name: "description",
         content:
-          "Kits de criação, kits de treinamento olfativo, formações com kit e fragrâncias autorais — tudo o que a MON cria, enviado para a sua casa.",
+          "Kits de criação, kits de treinamento olfativo e fragrâncias autorais da MON, enviados para a sua casa.",
       },
     ],
   }),
   component: Produtos,
 });
 
-type FilterCategory = "todos" | "cursos" | "treino" | "limitada";
+type FilterCategory = "todos" | "treino" | "limitada";
 type SortOption = "ordem" | "preco_asc" | "preco_desc" | "nome";
 
 function Produtos() {
@@ -33,19 +33,17 @@ function Produtos() {
   const [filter, setFilter] = useState<FilterCategory>("todos");
   const [sort, setSort] = useState<SortOption>("ordem");
 
-  // Apenas produtos ativos
+  // Só produtos físicos da loja: cursos ficam em /cursos
   const activeProducts = useMemo(() => {
-    return all.filter((p) => p.active);
+    return all.filter((p) => p.active && p.details?.kind !== "curso");
   }, [all]);
 
   // Contagens
   const counts = useMemo(() => {
-    const cursos = activeProducts.filter((p) => p.details?.kind === "curso").length;
     const treino = activeProducts.filter((p) => p.details?.grupo === "treino").length;
     const limitada = activeProducts.filter((p) => p.details?.grupo === "limitada").length;
     return {
       todos: activeProducts.length,
-      cursos,
       treino,
       limitada,
     };
@@ -55,9 +53,7 @@ function Produtos() {
   const displayedProducts = useMemo(() => {
     let list = activeProducts;
 
-    if (filter === "cursos") {
-      list = list.filter((p) => p.details?.kind === "curso");
-    } else if (filter === "treino") {
+    if (filter === "treino") {
       list = list.filter((p) => p.details?.grupo === "treino");
     } else if (filter === "limitada") {
       list = list.filter((p) => p.details?.grupo === "limitada");
@@ -86,7 +82,7 @@ function Produtos() {
             style={{ margin: "0 auto", maxWidth: "60ch", fontSize: "1.05rem", color: "var(--m-ink-soft)" }}
           >
             {c.text("subtitulo") ||
-              "Kits de criação, kits de treinamento olfativo, formações com kit e fragrâncias autorais — tudo o que a MON cria, enviado para a sua casa."}
+              "Kits de criação, kits de treinamento olfativo e fragrâncias autorais da MON, enviados para a sua casa."}
           </p>
         </div>
 
@@ -111,13 +107,6 @@ function Produtos() {
               style={{ padding: "0.45rem 1rem", fontSize: "0.82rem" }}
             >
               Todos ({counts.todos})
-            </button>
-            <button
-              aria-pressed={filter === "cursos"}
-              onClick={() => setFilter("cursos")}
-              style={{ padding: "0.45rem 1rem", fontSize: "0.82rem" }}
-            >
-              Cursos & Formações ({counts.cursos})
             </button>
             <button
               aria-pressed={filter === "treino"}
@@ -183,14 +172,12 @@ function Produtos() {
 }
 
 function ProductCatalogCard({ p }: { p: ShopProduct }) {
-  const isCourse = p.details?.kind === "curso";
-  const targetTo = isCourse ? "/cursos/$slug" : "/produtos/$slug";
   const badge = p.details?.badge;
   const isOutOfStock = badge === "FORA DE ESTOQUE" || (!p.coming_soon && p.stock <= 0 && p.price_cents > 0);
 
   return (
     <Link
-      to={targetTo}
+      to="/produtos/$slug"
       params={{ slug: p.slug }}
       style={{
         display: "flex",

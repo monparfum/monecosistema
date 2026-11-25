@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/module-shell";
 import { EmptyState } from "@/components/empty-state";
 import { formatBRL, ORDER_STATUS } from "@/lib/format";
 import { toast } from "sonner";
-import { buyShippingLabel, cancelOrder, checkPayment, markShipped, markPaidManually, syncShipment } from "@/lib/shipping.functions";
+import { cancelOrder, checkPayment, markShipped, markPaidManually, syncShipment } from "@/lib/shipping.functions";
+import { LabelPanel, PrintLabelButton } from "@/components/label-panel";
 import { CARRIER_STATUS } from "@/lib/shipment-status";
 
 export const Route = createFileRoute("/_ops/ops/pedidos/$id")({
@@ -191,29 +192,20 @@ function OrderDetail() {
                 <button className={btnSoft} disabled={act.isPending} onClick={() => run(() => setStatus("processing", "Pedido em preparação"))}>Iniciar preparação</button>
               )}
 
-              {(canShip || o.shipping_label_url) && (
+              {(canShip || o.shipping_label_id) && (
                 <div className="pt-3 border-t border-border space-y-2">
                   <div className="eyebrow">Etiqueta</div>
-                  {o.shipping_label_url ? (
+                  {o.shipping_label_id ? (
                     <div className="flex gap-2 flex-wrap items-center">
-                      <a className={btn} target="_blank" rel="noreferrer" href={o.shipping_label_url}>Imprimir etiqueta</a>
+                      <PrintLabelButton orderId={id} className={btn} />
                       <button className={btnSoft} disabled={act.isPending} onClick={() => run(async () => {
                         const r = await syncShipment({ data: { orderId: id } });
                         setCarrier(r.carrierStatus);
                         return r.changed ? `Atualizado: ${ORDER_STATUS[r.status] ?? r.status}` : "Sem novidade na transportadora";
                       })}>Atualizar rastreio</button>
                     </div>
-                  ) : o.shipping_service_id ? (
-                    <>
-                      <button className={btn} disabled={act.isPending} onClick={() => run(async () => {
-                        const r = await buyShippingLabel({ data: { orderId: id } });
-                        window.open(r.labelUrl, "_blank", "noopener");
-                        return "Etiqueta comprada no Melhor Envio — abrindo para imprimir";
-                      })}>{act.isPending ? "Aguarde…" : "Gerar etiqueta (Melhor Envio)"}</button>
-                      <p className="text-xs text-muted-foreground">Compra a etiqueta com o saldo da carteira do Melhor Envio e abre o PDF para imprimir e colar na caixa.</p>
-                    </>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Este pedido foi fechado com frete fixo (sem cotação do Melhor Envio). Gere a etiqueta direto no painel do Melhor Envio e informe o rastreio abaixo.</p>
+                    <LabelPanel orderId={id} onDone={refresh} />
                   )}
                   {carrier && <p className="text-xs">Transportadora: <b>{CARRIER_STATUS[carrier] ?? carrier}</b></p>}
                 </div>

@@ -8,6 +8,7 @@ import { categoriesQuery, KINDS, type GalleryItem, type PostKind } from "@/lib/p
 import { compressImage } from "@/lib/image";
 import { plainText } from "@/lib/post-body";
 import { PostBody } from "@/components/mon/posts";
+import { SeoScore } from "@/components/seo-score";
 
 export const Route = createFileRoute("/_studio/studio/publicacoes/$id")({ component: PostEditor });
 
@@ -266,6 +267,9 @@ function PostEditor() {
               <div className="text-[15px] text-[#1a0dab] leading-snug">{seoTitle.slice(0, 60) || "Título"}{seoTitle.length > 60 ? "…" : ""}</div>
               <div className="text-xs text-muted-foreground mt-1">{seoDesc.slice(0, 160) || "Descrição"}{seoDesc.length > 160 ? "…" : ""}</div>
             </div>
+            <SeoScore title={seoTitle} description={seoDesc} slug={form.slug} text={plainText(form.content)} minWords={300}
+              hasImage={!!form.cover_url} imageAlt={form.cover_alt} headings={(form.content.match(/^#{2,3} /gm) ?? []).length}
+              internalLinks={(form.content.match(/\]\(\//g) ?? []).length} hasCategory={!!form.category_id} />
           </div>
         </aside>
       </div>

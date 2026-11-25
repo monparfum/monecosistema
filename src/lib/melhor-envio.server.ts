@@ -36,18 +36,26 @@ export function packVolume(parcels: Parcel[]) {
 
 type Quote = { id: number; name: string; price?: string; custom_price?: string; delivery_time?: number; custom_delivery_time?: number; error?: string; company?: { name: string } };
 
-export async function calculate(fromCep: string, toCep: string, parcels: Parcel[]) {
+// Caixa do envio no formato do Melhor Envio: cm e kg
+export type Volume = ReturnType<typeof packVolume>;
+
+// Com `volume`, cota a caixa informada (expedição); sem, o Melhor Envio monta a caixa a partir dos produtos (checkout)
+export async function calculate(fromCep: string, toCep: string, parcels: Parcel[], volume?: Volume) {
   const quotes = await me<Quote[]>("/shipment/calculate", {
     from: { postal_code: fromCep },
     to: { postal_code: toCep },
-    products: parcels.map((p, i) => ({
-      id: String(i),
-      width: p.widthCm, height: p.heightCm, length: p.lengthCm,
-      weight: p.weightG / 1000,
-      insurance_value: p.unitCents / 100,
-      quantity: p.quantity,
-    })),
-    options: { receipt: false, own_hand: false },
+    ...(volume
+      ? { package: volume, options: { insurance_value: parcels.reduce((s, p) => s + p.quantity * p.unitCents, 0) / 100, receipt: false, own_hand: false } }
+      : {
+          products: parcels.map((p, i) => ({
+            id: String(i),
+            width: p.widthCm, height: p.heightCm, length: p.lengthCm,
+            weight: p.weightG / 1000,
+            insurance_value: p.unitCents / 100,
+            quantity: p.quantity,
+          })),
+          options: { receipt: false, own_hand: false },
+        }),
   });
   return quotes
     .filter((q) => !q.error && (q.custom_price ?? q.price))
@@ -64,7 +72,7 @@ type Party = { name: string; phone?: string | null; email?: string | null; docum
 // Carrinho → compra (saldo da carteira ME) → geração → URL de impressão
 export async function buyLabel(input: {
   serviceId: number; from: Party; to: Party; orderNumber: string;
-  items: { name: string; quantity: number; unitCents: number }[]; parcels: Parcel[];
+  items: { name: string; quantity: number; unitCents: number }[]; parcels: Parcel[]; volume?: Volume;
 }) {
   const insurance = input.items.reduce((s, i) => s + i.quantity * i.unitCents, 0) / 100;
   const cart = await me<{ id: string }>("/cart", {
@@ -72,7 +80,7 @@ export async function buyLabel(input: {
     from: { ...input.from, country_id: "BR" },
     to: { ...input.to, country_id: "BR" },
     products: input.items.map((i) => ({ name: i.name, quantity: i.quantity, unitary_value: i.unitCents / 100 })),
-    volumes: [packVolume(input.parcels)],
+    volumes: [input.volume ?? packVolume(input.parcels)],
     options: {
       insurance_value: insurance, receipt: false, own_hand: false, reverse: false,
       non_commercial: true, // declaração de conteúdo; com NF-e, trocar por invoice: { key }
@@ -81,9 +89,15 @@ export async function buyLabel(input: {
     },
   });
   await me("/shipment/checkout", { orders: [cart.id] });
-  await me("/shipment/generate", { orders: [cart.id] });
-  const print = await me<{ url: string }>("/shipment/print", { mode: "public", orders: [cart.id] });
-  return { labelId: cart.id, labelUrl: print.url };
+  // Daqui em diante a etiqueta já está paga: falha ao gerar o PDF não pode perder o id (o PDF é pedido de novo em printLabel)
+  const labelUrl = await printLabel(cart.id).catch((e) => { console.error("[melhor envio] pdf da etiqueta", cart.id, e); return null; });
+  return { labelId: cart.id, labelUrl };
+}
+
+// Link do PDF da etiqueta. Gera antes, porque etiqueta paga e ainda não gerada não imprime (gerar de novo dá erro inofensivo).
+export async function printLabel(labelId: string) {
+  await me("/shipment/generate", { orders: [labelId] }).catch(() => null);
+  return (await me<{ url: string }>("/shipment/print", { mode: "public", orders: [labelId] })).url;
 }
 
 // Estado do envio na transportadora. status: pending | released | posted | delivered | canceled | undelivered …

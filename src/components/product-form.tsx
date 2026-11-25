@@ -8,6 +8,7 @@ import { slugify } from "@/lib/format";
 import { listMemberCourses, syncMemberProduct } from "@/lib/members.functions";
 import type { Json } from "@/integrations/supabase/types";
 import type { Details } from "@/components/mon/ui";
+import { SeoScore } from "@/components/seo-score";
 
 // Remove campos vazios do conteúdo da página (o site esconde o que não foi preenchido)
 const cleanDetails = (d: Details) => Object.fromEntries(Object.entries(d).filter(([, v]) => v !== "" && v !== undefined && v !== null && v !== false));
@@ -15,7 +16,7 @@ const cleanDetails = (d: Details) => Object.fromEntries(Object.entries(d).filter
 const inputCls = "w-full border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:border-foreground";
 
 // Conteúdo editorial da página do produto no site (curso ou kit)
-function SitePageEditor({ value, onChange }: { value: Details; onChange: (d: Details) => void }) {
+function SitePageEditor({ value, onChange, slug }: { value: Details; onChange: (d: Details) => void; slug?: string }) {
   const set = (k: keyof Details, v: string | boolean) =>
     onChange({ ...value, [k]: v, ...(k === "kind" && v === "kit" ? { grupo: value.grupo ?? "criacao", cor: value.cor ?? "bois" } : {}) });
   const txt = (k: keyof Details, label: string, help?: string) => (
@@ -55,6 +56,24 @@ function SitePageEditor({ value, onChange }: { value: Details; onChange: (d: Det
             {txt("turma", "Próxima turma", "Ex.: 14 de novembro de 2026 ou Em breve")}
             {txt("badge", "Selo", "Ex.: Mais procurado, Novo")}
           </div>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={!!value.gratis} onChange={(e) => set("gratis", e.target.checked)} />
+            <span>Curso gratuito (gera uma landing page)<span className="block text-xs text-muted-foreground">Sai das listas do site e ganha uma página própria para divulgar. Nela a pessoa se cadastra (nome, e-mail, WhatsApp), entra no CRM e recebe o acesso por e-mail. Exige tipo de produto Digital e pelo menos um curso da área de membros marcado.</span></span></label>
+          {value.gratis && (
+            <div className="border border-border p-3 space-y-3">
+              {slug ? (
+                <div>
+                  <div className="eyebrow mb-2">Link da landing page</div>
+                  <div className="flex gap-2">
+                    <input className={inputCls} readOnly value={`${location.origin}/gratis/${slug}`} onFocus={(e) => e.target.select()} aria-label="Link da landing page" />
+                    <button type="button" className="border border-foreground px-3 text-xs shrink-0" onClick={() => navigator.clipboard.writeText(`${location.origin}/gratis/${slug}`).then(() => toast.success("Link copiado"), () => toast.error("Copie o link manualmente"))}>Copiar</button>
+                    <a className="border border-border px-3 text-xs shrink-0 flex items-center" href={`/gratis/${slug}`} target="_blank" rel="noreferrer">Abrir</a>
+                  </div>
+                </div>
+              ) : <p className="text-xs text-muted-foreground">Salve o produto para gerar o link da landing page.</p>}
+              {txt("previa", "Vídeo de prévia (opcional)", "Link do YouTube, Vimeo ou arquivo .mp4. Aparece no topo da landing page; sem vídeo, aparece a foto do produto.")}
+              <p className="text-xs text-muted-foreground">A landing page usa: nome, foto do produto, frase de abertura, subtítulo e "O que você vai aprender" (campos abaixo).</p>
+            </div>
+          )}
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!value.destaque} onChange={(e) => set("destaque", e.target.checked)} /> Destaque na home (usado quando nenhum curso é escolhido em Estúdio › Páginas › Home)</label>
           {txt("dor", "Frase de abertura (a dor do aluno)")}
           {area("sub", "Subtítulo da página")}
@@ -307,7 +326,23 @@ export function ProductForm({ product }: { product?: Product }) {
           Em breve (aparece no site, mas não vende)
         </label>
       </div>
-      <SitePageEditor value={form.details} onChange={(details) => setForm({ ...form, details })} />
+      <SitePageEditor value={form.details} onChange={(details) => setForm({ ...form, details })} slug={product?.slug} />
+      <fieldset className="border border-border p-4 space-y-4">
+        <legend className="eyebrow px-2">SEO (Google)</legend>
+        <div>
+          <label className="eyebrow block mb-2" htmlFor="seo-title">Título no Google ({(form.details.seoTitle ?? "").length}/60)</label>
+          <input id="seo-title" className={inputCls} maxLength={70} value={form.details.seoTitle ?? ""} placeholder={form.name}
+            onChange={(e) => setForm({ ...form, details: { ...form.details, seoTitle: e.target.value } })} />
+        </div>
+        <div>
+          <label className="eyebrow block mb-2" htmlFor="seo-desc">Descrição no Google ({(form.details.seoDesc ?? "").length}/160)</label>
+          <textarea id="seo-desc" className={inputCls} rows={3} maxLength={170} value={form.details.seoDesc ?? ""} placeholder="Vazio = usa a descrição do produto"
+            onChange={(e) => setForm({ ...form, details: { ...form.details, seoDesc: e.target.value } })} />
+        </div>
+        <SeoScore title={form.details.seoTitle || form.name} description={form.details.seoDesc || form.details.desc || form.description}
+          text={[form.description, form.details.desc, form.details.sub, form.details.aprende].filter(Boolean).join(" ")} minWords={40}
+          hasImage={!!(file || product?.image_url)} />
+      </fieldset>
       <button disabled={busy} className="bg-foreground text-background px-6 py-2.5 text-sm disabled:opacity-50">
         {busy ? "Salvando…" : "Salvar produto"}
       </button>

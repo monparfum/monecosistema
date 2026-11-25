@@ -1,13 +1,14 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { MonPage } from "@/components/mon/page";
-import { BuyButton, catalogQuery, Ph, Price, useCatalog, artFor } from "@/components/mon/ui";
+import { BuyButton, catalogQuery, isFree, Ph, Price, useCatalog, artFor } from "@/components/mon/ui";
 import { Inline, lines, loadSite, useSite } from "@/lib/site-content";
 
 export const Route = createFileRoute("/cursos/$slug")({
   loader: async ({ context, params }) => {
     const [, catalog] = await Promise.all([loadSite(context.queryClient, "cursos"), context.queryClient.ensureQueryData(catalogQuery).catch(() => [])]);
     const p = catalog.find((x) => x.slug === params.slug);
-    return { title: p?.name, description: p?.description };
+    if (isFree(p)) throw redirect({ to: "/gratis/$slug", params: { slug: params.slug } });
+    return { title: p?.details?.seoTitle || p?.name, description: p?.details?.seoDesc || p?.description };
   },
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.title ?? "Curso"} — MON PARFUM` }, ...(loaderData?.description ? [{ name: "description", content: loaderData.description }] : [])],

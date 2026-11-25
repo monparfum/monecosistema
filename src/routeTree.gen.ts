@@ -43,6 +43,7 @@ import { Route as CheckoutIndexRouteImport } from './routes/checkout.index'
 import { Route as CheckoutRetornoRouteImport } from './routes/checkout.retorno'
 import { Route as CursosIndexRouteImport } from './routes/cursos.index'
 import { Route as CursosSlugRouteImport } from './routes/cursos.$slug'
+import { Route as GratisSlugRouteImport } from './routes/gratis.$slug'
 import { Route as NoticiasIndexRouteImport } from './routes/noticias.index'
 import { Route as NoticiasSlugRouteImport } from './routes/noticias.$slug'
 import { Route as PoliticasDocRouteImport } from './routes/politicas.$doc'
@@ -270,6 +271,11 @@ const CursosIndexRoute = CursosIndexRouteImport.update({
 const CursosSlugRoute = CursosSlugRouteImport.update({
   id: '/cursos/$slug',
   path: '/cursos/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GratisSlugRoute = GratisSlugRouteImport.update({
+  id: '/gratis/$slug',
+  path: '/gratis/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NoticiasIndexRoute = NoticiasIndexRouteImport.update({
@@ -651,6 +657,7 @@ export interface FileRoutesByFullPath {
   '/blog/$slug': typeof BlogSlugRoute
   '/checkout/retorno': typeof CheckoutRetornoRoute
   '/cursos/$slug': typeof CursosSlugRoute
+  '/gratis/$slug': typeof GratisSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/politicas/$doc': typeof PoliticasDocRoute
   '/produto/$slug': typeof ProdutoSlugRoute
@@ -745,6 +752,7 @@ export interface FileRoutesByTo {
   '/blog/$slug': typeof BlogSlugRoute
   '/checkout/retorno': typeof CheckoutRetornoRoute
   '/cursos/$slug': typeof CursosSlugRoute
+  '/gratis/$slug': typeof GratisSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/politicas/$doc': typeof PoliticasDocRoute
   '/produto/$slug': typeof ProdutoSlugRoute
@@ -848,6 +856,7 @@ export interface FileRoutesById {
   '/blog/$slug': typeof BlogSlugRoute
   '/checkout/retorno': typeof CheckoutRetornoRoute
   '/cursos/$slug': typeof CursosSlugRoute
+  '/gratis/$slug': typeof GratisSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/politicas/$doc': typeof PoliticasDocRoute
   '/produto/$slug': typeof ProdutoSlugRoute
@@ -944,6 +953,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/checkout/retorno'
     | '/cursos/$slug'
+    | '/gratis/$slug'
     | '/noticias/$slug'
     | '/politicas/$doc'
     | '/produto/$slug'
@@ -1038,6 +1048,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/checkout/retorno'
     | '/cursos/$slug'
+    | '/gratis/$slug'
     | '/noticias/$slug'
     | '/politicas/$doc'
     | '/produto/$slug'
@@ -1140,6 +1151,7 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/checkout/retorno'
     | '/cursos/$slug'
+    | '/gratis/$slug'
     | '/noticias/$slug'
     | '/politicas/$doc'
     | '/produto/$slug'
@@ -1240,6 +1252,7 @@ export interface RootRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
   CheckoutRetornoRoute: typeof CheckoutRetornoRoute
   CursosSlugRoute: typeof CursosSlugRoute
+  GratisSlugRoute: typeof GratisSlugRoute
   NoticiasSlugRoute: typeof NoticiasSlugRoute
   PoliticasDocRoute: typeof PoliticasDocRoute
   ProdutoSlugRoute: typeof ProdutoSlugRoute
@@ -1494,6 +1507,13 @@ declare module '@tanstack/react-router' {
       path: '/cursos/$slug'
       fullPath: '/cursos/$slug'
       preLoaderRoute: typeof CursosSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gratis/$slug': {
+      id: '/gratis/$slug'
+      path: '/gratis/$slug'
+      fullPath: '/gratis/$slug'
+      preLoaderRoute: typeof GratisSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/noticias/': {
@@ -2214,6 +2234,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSlugRoute: BlogSlugRoute,
   CheckoutRetornoRoute: CheckoutRetornoRoute,
   CursosSlugRoute: CursosSlugRoute,
+  GratisSlugRoute: GratisSlugRoute,
   NoticiasSlugRoute: NoticiasSlugRoute,
   PoliticasDocRoute: PoliticasDocRoute,
   ProdutoSlugRoute: ProdutoSlugRoute,

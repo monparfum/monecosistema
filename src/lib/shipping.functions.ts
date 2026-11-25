@@ -86,42 +86,85 @@ export const quoteShipping = createServerFn({ method: "POST" })
 
 // ---------- Expedição (admin) ----------
 
+const orderId = (d: { orderId: string }) => {
+  if (!UUID.test(d.orderId)) throw new Error("orderId inválido");
+  return d.orderId;
+};
+
+// Caixa informada na expedição (cm e kg). Vazia = soma automática dos produtos.
+type BoxInput = { length: number; width: number; height: number; weight: number };
+function parseBox(b?: BoxInput | null): melhorEnvio.Volume | undefined {
+  if (!b) return undefined;
+  const n = (v: unknown, min: number, max: number, nome: string) => {
+    const x = Number(v);
+    if (!Number.isFinite(x) || x < min || x > max) throw new Error(`${nome}: use um valor de ${min} a ${max}`);
+    return x;
+  };
+  return { length: n(b.length, 1, 200, "Comprimento"), width: n(b.width, 1, 200, "Largura"), height: n(b.height, 1, 200, "Altura"), weight: n(b.weight, 0.01, 100, "Peso") };
+}
+
+// Pedido pronto para etiqueta: remetente (empresa), destinatário, itens físicos e as medidas dos produtos
+async function loadLabelOrder(id: string) {
+  if (!melhorEnvio.melhorEnvioEnabled()) throw new Error("Melhor Envio não configurado. Coloque o token em Administração › Integrações.");
+  const { data: o } = await supabaseAdmin
+    .from("orders")
+    .select("*, order_items(product_name, quantity, unit_price_cents, products(weight_g, length_cm, width_cm, height_cm, delivery_type))")
+    .eq("id", id)
+    .maybeSingle();
+  if (!o) throw new Error("Pedido não encontrado");
+  if (!o.requires_shipping) throw new Error("Pedido só com produtos digitais não tem envio");
+  if (!["paid", "processing"].includes(o.status)) throw new Error("Pedido precisa estar pago");
+  if (o.shipping_label_id) throw new Error("Etiqueta já gerada");
+  const c = await loadCompany();
+  if (!c?.address_postal_code || !c.address_line1 || !c.address_number || !c.address_district || !c.address_city || !c.address_state || !c.cnpj) {
+    throw new Error("Complete o endereço e CNPJ em Administração › Empresa");
+  }
+  const physical = o.order_items.filter((i) => i.products?.delivery_type !== "digital");
+  const parcels = physical.map((i) => ({
+    weightG: i.products?.weight_g ?? 300, lengthCm: i.products?.length_cm ?? 16, widthCm: i.products?.width_cm ?? 11,
+    heightCm: i.products?.height_cm ?? 6, quantity: i.quantity, unitCents: i.unit_price_cents,
+  }));
+  if (!parcels.length) throw new Error("Pedido sem item físico para enviar");
+  const from = {
+    name: c.legal_name || c.name, phone: onlyDigits(c.phone), email: c.email, company_document: onlyDigits(c.cnpj),
+    address: c.address_line1, number: c.address_number, complement: c.address_complement,
+    district: c.address_district, city: c.address_city, state_abbr: c.address_state, postal_code: onlyDigits(c.address_postal_code),
+  };
+  return { o, from, physical, parcels };
+}
+
+// Etiqueta, passo 1: cota as transportadoras para a caixa (a automática ou a informada)
+export const quoteLabel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string; box?: BoxInput | null }) => ({ orderId: orderId(d), box: parseBox(d.box) }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { o, from, parcels } = await loadLabelOrder(data.orderId);
+    const box = data.box ?? melhorEnvio.packVolume(parcels);
+    const options = await melhorEnvio.calculate(from.postal_code, onlyDigits(o.shipping_postal_code), parcels, box);
+    if (!options.length) throw new Error("Nenhuma transportadora aceita esta caixa para este CEP. Confira as medidas e o peso.");
+    options.sort((a, b) => a.priceCents - b.priceCents);
+    return { box, options, paidServiceId: o.shipping_service_id, paidShippingCents: o.shipping_cents };
+  });
+
+// Etiqueta, passo 2: compra com o saldo da carteira do Melhor Envio e devolve o PDF
 export const buyShippingLabel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { orderId: string }) => {
-    if (!UUID.test(d.orderId)) throw new Error("orderId inválido");
-    return d;
+  .inputValidator((d: { orderId: string; box?: BoxInput | null; serviceId?: number; serviceName?: string }) => {
+    if (d.serviceId != null && (!Number.isInteger(d.serviceId) || d.serviceId < 1)) throw new Error("Transportadora inválida");
+    return { orderId: orderId(d), box: parseBox(d.box), serviceId: d.serviceId, serviceName: d.serviceName ? String(d.serviceName).slice(0, 80) : undefined };
   })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    if (!melhorEnvio.melhorEnvioEnabled()) throw new Error("Melhor Envio não configurado (MELHOR_ENVIO_TOKEN)");
-
-    const { data: o } = await supabaseAdmin
-      .from("orders")
-      .select("*, order_items(product_name, quantity, unit_price_cents, products(weight_g, length_cm, width_cm, height_cm, delivery_type))")
-      .eq("id", data.orderId)
-      .maybeSingle();
-    if (!o) throw new Error("Pedido não encontrado");
-    if (!o.requires_shipping) throw new Error("Pedido só com produtos digitais não tem envio");
-    if (!["paid", "processing"].includes(o.status)) throw new Error("Pedido precisa estar pago");
-    const physical = o.order_items.filter((i) => i.products?.delivery_type !== "digital");
-    if (o.shipping_label_id) throw new Error("Etiqueta já gerada");
-    if (!o.shipping_service_id) throw new Error("Pedido sem serviço de frete do Melhor Envio");
-
-    const c = await loadCompany();
-    if (!c?.address_postal_code || !c.address_line1 || !c.address_number || !c.address_district || !c.address_city || !c.address_state || !c.cnpj) {
-      throw new Error("Complete o endereço e CNPJ em Administração › Empresa");
-    }
+    const { o, from, physical, parcels } = await loadLabelOrder(data.orderId);
+    const serviceId = data.serviceId ?? o.shipping_service_id;
+    if (!serviceId) throw new Error("Escolha a transportadora");
 
     const { labelId, labelUrl } = await melhorEnvio.buyLabel({
-      serviceId: o.shipping_service_id,
+      serviceId,
       orderNumber: o.order_number,
-      from: {
-        name: c.legal_name || c.name, phone: onlyDigits(c.phone), email: c.email,
-        company_document: onlyDigits(c.cnpj),
-        address: c.address_line1, number: c.address_number, complement: c.address_complement,
-        district: c.address_district, city: c.address_city, state_abbr: c.address_state, postal_code: onlyDigits(c.address_postal_code),
-      },
+      volume: data.box,
+      from,
       to: {
         name: o.shipping_recipient, phone: onlyDigits(o.shipping_phone), email: o.email,
         document: o.shipping_document ?? "",
@@ -129,20 +172,34 @@ export const buyShippingLabel = createServerFn({ method: "POST" })
         district: o.shipping_district ?? "", city: o.shipping_city, state_abbr: o.shipping_state, postal_code: o.shipping_postal_code,
       },
       items: physical.map((i) => ({ name: i.product_name, quantity: i.quantity, unitCents: i.unit_price_cents })),
-      parcels: physical.map((i) => ({
-        weightG: i.products?.weight_g ?? 300, lengthCm: i.products?.length_cm ?? 16, widthCm: i.products?.width_cm ?? 11,
-        heightCm: i.products?.height_cm ?? 6, quantity: i.quantity, unitCents: i.unit_price_cents,
-      })),
+      parcels,
     });
 
     const code = await melhorEnvio.tracking(labelId).catch(() => null);
     const { error: saveErr } = await supabaseAdmin
       .from("orders")
-      .update({ shipping_label_id: labelId, shipping_label_url: labelUrl, status: "processing", ...(code ? { tracking_code: code } : {}) })
+      .update({
+        shipping_label_id: labelId, shipping_label_url: labelUrl, status: "processing", shipping_service_id: serviceId,
+        ...(data.serviceName ? { shipping_service: data.serviceName } : {}), ...(code ? { tracking_code: code } : {}),
+      })
       .eq("id", o.id);
-    // Etiqueta já foi paga: se o banco recusar, devolve o link no erro para ela não se perder
-    if (saveErr) throw new Error(`Etiqueta comprada, mas não foi salva no pedido (${saveErr.message}). Guarde o link: ${labelUrl}`);
+    // Etiqueta já foi paga: se o banco recusar, devolve o código no erro para ela não se perder
+    if (saveErr) throw new Error(`Etiqueta comprada, mas não foi salva no pedido (${saveErr.message}). Guarde o código ${labelId}. Link: ${labelUrl ?? "abra o painel do Melhor Envio"}`);
     return { labelUrl, trackingCode: code };
+  });
+
+// PDF da etiqueta, pedido de novo a cada clique (o link guardado no pedido pode ter vencido ou nem ter sido gerado)
+export const printShippingLabel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string }) => ({ orderId: orderId(d) }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: o } = await supabaseAdmin.from("orders").select("shipping_label_id, shipping_label_url").eq("id", data.orderId).maybeSingle();
+    if (!o?.shipping_label_id) throw new Error("Pedido sem etiqueta do Melhor Envio");
+    if (!melhorEnvio.melhorEnvioEnabled()) throw new Error("Melhor Envio não configurado. Coloque o token em Administração › Integrações.");
+    const url = await melhorEnvio.printLabel(o.shipping_label_id);
+    if (url !== o.shipping_label_url) await supabaseAdmin.from("orders").update({ shipping_label_url: url }).eq("id", data.orderId);
+    return { url };
   });
 
 type ShipOrder = { id: string; order_number: string; email: string; status: string; tracking_code: string | null; shipping_label_id: string | null };

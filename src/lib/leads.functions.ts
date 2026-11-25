@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendEmail, emails } from "@/lib/email.server";
 import { env } from "@/lib/settings.server";
+import { notifyOrder, syncProduct } from "@/lib/members.server";
 import type { Json } from "@/integrations/supabase/types";
 
 export const LEAD_KINDS = ["quiz", "atelier", "corporativo", "contato", "newsletter"] as const;
@@ -71,5 +72,43 @@ export const submitLead = createServerFn({ method: "POST" })
         await sendEmail(c.email, m.subject, m.html);
       }
     }
+    return { ok: true };
+  });
+
+// Curso gratuito (produto digital marcado como "gratuito"): registra o lead no CRM e libera o curso na
+// área de membros pelo mesmo caminho de uma venda (conta criada + e-mail de acesso), sem pagamento.
+export const claimFreeCourse = createServerFn({ method: "POST" })
+  .inputValidator((d: { productId: string; name: string; email: string; phone?: string }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(String(d.productId))) throw new Error("Curso inválido");
+    const email = String(d.email ?? "").trim().toLowerCase().slice(0, 200);
+    if (!EMAIL.test(email)) throw new Error("E-mail inválido");
+    const name = String(d.name ?? "").trim().slice(0, 120);
+    if (name.length < 2) throw new Error("Informe seu nome");
+    return { productId: d.productId, email, name, phone: String(d.phone ?? "").trim().slice(0, 40) || null };
+  })
+  .handler(async ({ data }) => {
+    const { data: p } = await supabaseAdmin.from("products")
+      .select("id, name, active, coming_soon, delivery_type, member_course_ids, details").eq("id", data.productId).maybeSingle();
+    const gratis = !!p && typeof p.details === "object" && p.details !== null && !Array.isArray(p.details) && p.details.gratis === true;
+    if (!p || !p.active || p.coming_soon || p.delivery_type !== "digital" || !gratis || !p.member_course_ids.length) throw new Error("Este curso não está disponível gratuitamente");
+
+    // Anti-spam: no máximo 5 envios do mesmo e-mail em 10 minutos (mesma regra dos outros formulários)
+    const { count } = await supabaseAdmin.from("leads").select("id", { count: "exact", head: true })
+      .ilike("email", data.email).gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
+    if ((count ?? 0) >= 5) throw new Error("Muitos envios. Tente novamente em alguns minutos.");
+
+    const { data: lead, error } = await supabaseAdmin.from("leads")
+      .insert({ kind: "contato", name: data.name, email: data.email, phone: data.phone, payload: { assunto: `Curso gratuito: ${p.name}`, curso_gratuito: p.id } })
+      .select("id").single();
+    if (error) throw new Error("Não foi possível enviar");
+
+    await syncProduct({ id: p.id, name: p.name, active: true, courseIds: p.member_course_ids }).catch((e) => console.error("[membros] sync produto gratuito", p.id, e));
+    const ok = await notifyOrder({
+      event: "order.paid",
+      order: { id: lead.id, number: `GRATIS-${lead.id.slice(0, 8).toUpperCase()}`, amount_cents: 0, payment_method: null, paid_at: new Date().toISOString() },
+      customer: { email: data.email, name: data.name, phone: data.phone },
+      products: [{ id: p.id, name: p.name }],
+    });
+    if (!ok) throw new Error("Recebemos seu cadastro, mas o acesso não foi liberado agora. Nossa equipe envia por e-mail em breve.");
     return { ok: true };
   });

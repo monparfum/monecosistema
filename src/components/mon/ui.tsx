@@ -16,6 +16,9 @@ export type Details = {
   grupo?: "criacao" | "treino" | "limitada"; cor?: "bois" | "jardin" | "magnetic" | "heritage"; titulo?: string; resumo?: string; desc?: string;
   topo?: string; coracao?: string; fundo?: string;
   order?: number;
+  gratis?: boolean; // curso gratuito: fora das listas do site, tem landing page própria em /gratis/<slug>
+  previa?: string; // vídeo de prévia da landing page (YouTube, Vimeo ou .mp4)
+  seoTitle?: string; seoDesc?: string; // título e descrição para o Google (vazio = nome e descrição do produto)
 };
 
 export type ShopProduct = {
@@ -51,7 +54,8 @@ export function useCatalog() {
     isLoading,
     all: data,
     bySlug: (slug: string) => data.find((p) => p.slug === slug),
-    cursos: data.filter((p) => p.details?.kind === "curso"),
+    // curso gratuito não entra nas listas do site: é divulgado pela landing page dele
+    cursos: data.filter((p) => p.details?.kind === "curso" && !p.details.gratis),
     kits: (grupo?: Details["grupo"]) => data.filter((p) => p.details?.kind === "kit" && (!grupo || p.details.grupo === grupo)),
     outros: data.filter((p) => !p.details?.kind),
   };
@@ -60,10 +64,13 @@ export function useCatalog() {
 export const ESTAGIOS = ["Iniciante", "Intermediário", "Avançado"] as const;
 export const kitName = (p: ShopProduct) => p.details?.titulo || p.name;
 
+export const isFree = (p?: ShopProduct) => !!p && p.details?.gratis === true && p.delivery_type === "digital" && !p.coming_soon;
+
 export const isBuyable = (p?: ShopProduct) =>
   !!p && p.active && !p.coming_soon && p.price_cents > 0 && (p.delivery_type === "digital" || p.stock > 0);
 
 export function Price({ p }: { p?: ShopProduct }) {
+  if (isFree(p)) return <>Gratuito</>;
   if (!p || p.coming_soon || p.price_cents <= 0) return <>Em breve</>;
   return (
     <>
@@ -77,6 +84,7 @@ export function BuyButton({ p, label, className = "m-btn" }: { p?: ShopProduct; 
   const { add } = useCart();
   const navigate = useNavigate();
   const geral = useSite("geral");
+  if (isFree(p)) return <Link to="/gratis/$slug" params={{ slug: p!.slug }} className={className}>Quero o curso gratuito</Link>;
   if (!isBuyable(p)) {
     const soldOut = p && !p.coming_soon && p.price_cents > 0 && p.delivery_type !== "digital" && p.stock <= 0;
     return (

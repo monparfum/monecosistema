@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/module-shell";
 import { EmptyState } from "@/components/empty-state";
 import { SkeletonRow } from "@/components/skeleton-row";
-import { buyShippingLabel, markShipped, syncOpenShipments } from "@/lib/shipping.functions";
+import { markShipped, syncOpenShipments } from "@/lib/shipping.functions";
+import { PrintLabelButton } from "@/components/label-panel";
 import { ORDER_STATUS } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -38,7 +39,7 @@ function OpsExpedicao() {
 
   return (
     <div className="space-y-8 max-w-[1400px]">
-      <PageHeader eyebrow="Operações" title="Expedição" description="Pedidos pagos: gere a etiqueta (Melhor Envio) ou informe o rastreio manualmente. O cliente é avisado por email." />
+      <PageHeader eyebrow="Operações" title="Expedição" description="Pedidos pagos, do mais antigo ao mais novo. 1) Gerar etiqueta: abre o pedido para conferir a caixa e comprar no Melhor Envio. 2) Enviar: marca como despachado e avisa o cliente por e-mail com o rastreio." />
       {synced && <p className="text-xs text-muted-foreground -mt-4" role="status">{synced}</p>}
       {isLoading ? (
         <div className="border-y border-border divide-y divide-border">
@@ -78,17 +79,6 @@ const btn = "border px-3 py-2 text-xs uppercase tracking-[0.15em] hover:bg-foreg
 function ExpedicaoRow({ order, onSaved }: { order: ExpedicaoOrder; onSaved: () => void }) {
   const [code, setCode] = useState(order.tracking_code ?? "");
 
-  const label = useMutation({
-    mutationFn: () => buyShippingLabel({ data: { orderId: order.id } }),
-    onSuccess: (r) => {
-      toast.success("Etiqueta gerada");
-      if (r.trackingCode) setCode(r.trackingCode);
-      window.open(r.labelUrl, "_blank", "noopener");
-      onSaved();
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
   const ship = useMutation({
     mutationFn: () => markShipped({ data: { orderId: order.id, trackingCode: code.trim() || undefined } }),
     onSuccess: (r) => { setCode(r.trackingCode); toast.success("Envio registrado — cliente avisado"); onSaved(); },
@@ -113,12 +103,10 @@ function ExpedicaoRow({ order, onSaved }: { order: ExpedicaoOrder; onSaved: () =
       </div>
       <div className="text-sm">
         <div>{order.shipping_service ?? "—"}</div>
-        {order.shipping_label_url ? (
-          <a href={order.shipping_label_url} target="_blank" rel="noreferrer" className="text-xs underline">Imprimir etiqueta</a>
-        ) : order.shipping_service_id && order.status !== "shipped" ? (
-          <button onClick={() => label.mutate()} disabled={label.isPending} className={`${btn} border-foreground mt-1`}>
-            {label.isPending ? "Gerando…" : "Gerar etiqueta"}
-          </button>
+        {order.shipping_label_id ? (
+          <PrintLabelButton orderId={order.id} className="text-xs underline disabled:opacity-40" />
+        ) : order.status !== "shipped" ? (
+          <Link to="/ops/pedidos/$id" params={{ id: order.id }} className={`${btn} border-foreground mt-1 inline-block`}>Gerar etiqueta</Link>
         ) : null}
       </div>
       <div className="flex gap-2 items-center">
