@@ -8,10 +8,10 @@ export const Route = createFileRoute("/produtos/$slug")({
     const [, catalog] = await Promise.all([loadSite(context.queryClient, "produtos"), context.queryClient.ensureQueryData(catalogQuery).catch(() => [])]);
     const p = catalog.find((x) => x.slug === params.slug);
     if (p?.details?.kind === "curso") throw redirect({ to: "/cursos/$slug", params: { slug: params.slug } });
-    return { title: p?.details?.seoTitle || (p ? kitName(p) : undefined), description: p?.details?.seoDesc || p?.details?.desc || p?.description };
+    return { title: p?.details?.seoTitle || (p ? kitName(p) : undefined), description: p?.details?.seoDesc || p?.details?.desc || p?.description, oculto: !!p?.details?.oculto };
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.title ?? "Produto"} — MON PARFUM` }, ...(loaderData?.description ? [{ name: "description", content: loaderData.description }] : [])],
+    meta: [{ title: `${loaderData?.title ?? "Produto"} — MON PARFUM` }, ...(loaderData?.oculto ? [{ name: "robots", content: "noindex" }] : []), ...(loaderData?.description ? [{ name: "description", content: loaderData.description }] : [])],
   }),
   component: Produto,
 });

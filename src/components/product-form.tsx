@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { slugify } from "@/lib/format";
 import { listMemberCourses, syncMemberProduct } from "@/lib/members.functions";
 import type { Json } from "@/integrations/supabase/types";
-import type { Details } from "@/components/mon/ui";
+import { productPath, type Details } from "@/components/mon/ui";
 import { SeoScore } from "@/components/seo-score";
 
 // Remove campos vazios do conteúdo da página (o site esconde o que não foi preenchido)
@@ -16,7 +16,7 @@ const cleanDetails = (d: Details) => Object.fromEntries(Object.entries(d).filter
 const inputCls = "w-full border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:border-foreground";
 
 // Conteúdo editorial da página do produto no site (curso ou kit)
-function SitePageEditor({ value, onChange, slug }: { value: Details; onChange: (d: Details) => void; slug?: string }) {
+function SitePageEditor({ value, onChange }: { value: Details; onChange: (d: Details) => void }) {
   const set = (k: keyof Details, v: string | boolean) =>
     onChange({ ...value, [k]: v, ...(k === "kind" && v === "kit" ? { grupo: value.grupo ?? "criacao", cor: value.cor ?? "bois" } : {}) });
   const txt = (k: keyof Details, label: string, help?: string) => (
@@ -45,6 +45,8 @@ function SitePageEditor({ value, onChange, slug }: { value: Details; onChange: (
     <fieldset className="border border-border p-4 space-y-4">
       <legend className="eyebrow px-2">Página no site</legend>
       {sel("kind", "Onde aparece", [["", "Produtos › Outros produtos"], ["curso", "Cursos (página de curso)"], ["kit", "Produtos › kits e edições"]])}
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={!!value.oculto} onChange={(e) => set("oculto", e.target.checked)} />
+        <span>Oculto no site (só pelo link)<span className="block text-xs text-muted-foreground">Não aparece nas listas, na busca nem no Google. A página abre e vende normalmente para quem recebe o link. Use para campanhas específicas.</span></span></label>
       {value.kind === "curso" && (
         <>
           <div className="grid grid-cols-3 gap-4">
@@ -60,16 +62,6 @@ function SitePageEditor({ value, onChange, slug }: { value: Details; onChange: (
             <span>Curso gratuito (gera uma landing page)<span className="block text-xs text-muted-foreground">Sai das listas do site e ganha uma página própria para divulgar. Nela a pessoa se cadastra (nome, e-mail, WhatsApp), entra no CRM e recebe o acesso por e-mail. Exige tipo de produto Digital e pelo menos um curso da área de membros marcado.</span></span></label>
           {value.gratis && (
             <div className="border border-border p-3 space-y-3">
-              {slug ? (
-                <div>
-                  <div className="eyebrow mb-2">Link da landing page</div>
-                  <div className="flex gap-2">
-                    <input className={inputCls} readOnly value={`${location.origin}/gratis/${slug}`} onFocus={(e) => e.target.select()} aria-label="Link da landing page" />
-                    <button type="button" className="border border-foreground px-3 text-xs shrink-0" onClick={() => navigator.clipboard.writeText(`${location.origin}/gratis/${slug}`).then(() => toast.success("Link copiado"), () => toast.error("Copie o link manualmente"))}>Copiar</button>
-                    <a className="border border-border px-3 text-xs shrink-0 flex items-center" href={`/gratis/${slug}`} target="_blank" rel="noreferrer">Abrir</a>
-                  </div>
-                </div>
-              ) : <p className="text-xs text-muted-foreground">Salve o produto para gerar o link da landing page.</p>}
               {txt("previa", "Vídeo de prévia (opcional)", "Link do YouTube, Vimeo ou arquivo .mp4. Aparece no topo da landing page; sem vídeo, aparece a foto do produto.")}
               <p className="text-xs text-muted-foreground">A landing page usa: nome, foto do produto, frase de abertura, subtítulo e "O que você vai aprender" (campos abaixo).</p>
             </div>
@@ -99,6 +91,26 @@ function SitePageEditor({ value, onChange, slug }: { value: Details; onChange: (
         </>
       )}
     </fieldset>
+  );
+}
+
+// Link público da página do produto (curso, landing page de curso gratuito ou produto), para copiar e divulgar
+function PageLink({ slug, details, saved, active }: { slug: string; details: Details; saved: boolean; active: boolean }) {
+  if (!slug) return null;
+  const path = productPath(slug, details);
+  const url = `${location.origin}${path}`;
+  return (
+    <div className="border border-foreground p-4 space-y-2">
+      <div className="eyebrow">{details.kind === "curso" && details.gratis ? "Link da landing page" : "Link da página de venda"}{details.oculto ? " · oculto no site" : ""}</div>
+      <div className="flex gap-2">
+        <input className={inputCls} readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link da página" />
+        <button type="button" className="border border-foreground px-3 text-xs shrink-0" onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("Link copiado"), () => toast.error("Copie o link manualmente"))}>Copiar</button>
+        {saved && <a className="border border-border px-3 text-xs shrink-0 flex items-center" href={path} target="_blank" rel="noreferrer">Abrir</a>}
+      </div>
+      {!saved ? <p className="text-xs text-muted-foreground">O link passa a funcionar depois de salvar o produto.</p>
+        : !active ? <p className="text-xs text-destructive">Produto inativo: o link não abre até marcar "Ativo na loja".</p>
+        : <p className="text-xs text-muted-foreground">Se mudar "Onde aparece" ou "Curso gratuito", salve antes de usar o link.</p>}
+    </div>
   );
 }
 
@@ -218,8 +230,10 @@ export function ProductForm({ product }: { product?: Product }) {
           toast.warning(`Produto salvo, mas não sincronizou com a área de membros: ${(e as Error).message}`);
         }
       }
-      toast.success(product ? "Produto atualizado" : "Produto criado");
-      navigate({ to: "/admin/produtos" });
+      toast.success(product ? "Produto atualizado" : "Produto criado. O link da página está no topo.");
+      // produto novo abre na edição, para copiar o link da página na hora
+      if (product) navigate({ to: "/admin/produtos" });
+      else navigate({ to: "/admin/produtos/$id", params: { id: saved.id } });
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -238,6 +252,7 @@ export function ProductForm({ product }: { product?: Product }) {
 
   return (
     <form onSubmit={submit} className="space-y-5">
+      <PageLink slug={product?.slug ?? slugify(form.name)} details={form.details} saved={!!product} active={form.active} />
       <div className="grid grid-cols-[2fr_1fr] gap-4">
         {inp("name", "Nome", "text", true)}
         {inp("sku", "SKU / Código")}
@@ -326,7 +341,7 @@ export function ProductForm({ product }: { product?: Product }) {
           Em breve (aparece no site, mas não vende)
         </label>
       </div>
-      <SitePageEditor value={form.details} onChange={(details) => setForm({ ...form, details })} slug={product?.slug} />
+      <SitePageEditor value={form.details} onChange={(details) => setForm({ ...form, details })} />
       <fieldset className="border border-border p-4 space-y-4">
         <legend className="eyebrow px-2">SEO (Google)</legend>
         <div>

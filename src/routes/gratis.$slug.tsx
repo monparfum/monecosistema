@@ -12,7 +12,7 @@ export const Route = createFileRoute("/gratis/$slug")({
     const catalog = await context.queryClient.ensureQueryData(catalogQuery).catch(() => []);
     const p = catalog.find((x) => x.slug === params.slug);
     if (!isFree(p)) throw notFound();
-    return { title: p!.details.seoTitle || `${p!.name} — curso gratuito`, description: p!.details.seoDesc || p!.details.sub || p!.description, image: p!.image_url };
+    return { title: p!.details.seoTitle || `${p!.name} — curso gratuito`, description: p!.details.seoDesc || p!.details.sub || p!.description, image: p!.image_url, oculto: !!p!.details.oculto };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/gratis/$slug")({
       ...(loaderData?.description ? [{ name: "description", content: loaderData.description }, { property: "og:description", content: loaderData.description }] : []),
       { property: "og:title", content: loaderData?.title ?? "Curso gratuito" },
       { property: "og:type", content: "website" },
+      ...(loaderData?.oculto ? [{ name: "robots", content: "noindex" }] : []),
       ...(loaderData?.image ? [{ property: "og:image", content: loaderData.image }] : []),
     ],
   }),
@@ -53,14 +54,16 @@ function Landing() {
   return (
     <div className="mon m-page">
       <header className="m-wrap" style={{ paddingTop: "1.6rem", display: "flex", justifyContent: "center" }}>
-        <Link to="/" aria-label="MON PARFUM — página inicial" style={{ fontFamily: "var(--m-serif)", fontSize: "1.5rem", letterSpacing: ".18em", textDecoration: "none", color: "inherit" }}>MON PARFUM</Link>
+        <Link to="/" aria-label="MON PARFUM — página inicial">
+          <img src="/logo-mon.png" alt="MON Parfum" width={707} height={418} style={{ height: 56, width: "auto", display: "block" }} />
+        </Link>
       </header>
       <main className="m-wrap">
         <section className="m-sec">
           <div className="m-top" style={{ alignItems: "start" }}>
             <div>
               <div className="m-kick">Curso gratuito{d.formato ? ` · ${d.formato}` : ""}</div>
-              <h1>{p.name}</h1>
+              <h1 style={{ fontSize: "clamp(2rem, 4.6vw, 3.4rem)", lineHeight: 1.08 }}>{p.name}</h1>
               {d.dor && <p className="m-lead" style={{ marginTop: "1.2rem", fontFamily: "var(--m-serif)", fontStyle: "italic", fontSize: "1.35rem" }}>{d.dor}</p>}
               {(d.sub || p.description) && <p style={{ marginTop: "1rem" }}>{d.sub || p.description}</p>}
               <SignupForm p={p} />

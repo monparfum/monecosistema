@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isListed, type Details } from "@/components/mon/ui";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -20,11 +21,11 @@ function Busca() {
       if (!q) return [];
       const { data, error } = await supabase
         .from("products")
-        .select("slug,name,brand,price_cents,image_url")
+        .select("slug,name,brand,price_cents,image_url,details")
         .eq("active", true)
         .or(`name.ilike.%${q}%,brand.ilike.%${q}%,description.ilike.%${q}%,notes.ilike.%${q}%`);
       if (error) throw error;
-      return data;
+      return data.filter((p) => isListed({ details: p.details as Details | null }));
     },
   });
 

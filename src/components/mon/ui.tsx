@@ -17,6 +17,7 @@ export type Details = {
   topo?: string; coracao?: string; fundo?: string;
   order?: number;
   gratis?: boolean; // curso gratuito: fora das listas do site, tem landing page própria em /gratis/<slug>
+  oculto?: boolean; // fora das listas, da busca e do Google: só abre por quem tem o link (campanha)
   previa?: string; // vídeo de prévia da landing page (YouTube, Vimeo ou .mp4)
   seoTitle?: string; seoDesc?: string; // título e descrição para o Google (vazio = nome e descrição do produto)
 };
@@ -50,19 +51,25 @@ export const catalogQuery = queryOptions({
 
 export function useCatalog() {
   const { data = [], isLoading } = useQuery(catalogQuery);
+  const listed = data.filter(isListed);
   return {
     isLoading,
-    all: data,
+    all: listed,
+    // a página do produto abre mesmo com ele oculto (quem tem o link entra)
     bySlug: (slug: string) => data.find((p) => p.slug === slug),
-    // curso gratuito não entra nas listas do site: é divulgado pela landing page dele
-    cursos: data.filter((p) => p.details?.kind === "curso" && !p.details.gratis),
-    kits: (grupo?: Details["grupo"]) => data.filter((p) => p.details?.kind === "kit" && (!grupo || p.details.grupo === grupo)),
-    outros: data.filter((p) => !p.details?.kind),
+    cursos: listed.filter((p) => p.details?.kind === "curso"),
+    kits: (grupo?: Details["grupo"]) => listed.filter((p) => p.details?.kind === "kit" && (!grupo || p.details.grupo === grupo)),
+    outros: listed.filter((p) => !p.details?.kind),
   };
 }
 
 export const ESTAGIOS = ["Iniciante", "Intermediário", "Avançado"] as const;
 export const kitName = (p: ShopProduct) => p.details?.titulo || p.name;
+
+// Aparece nas listas do site? Oculto e curso gratuito (landing page) ficam de fora.
+export const isListed = (p: { details?: Details | null }) => !p.details?.oculto && !p.details?.gratis;
+// Endereço público do produto, conforme o tipo de página
+export const productPath = (slug: string, d?: Details | null) => (d?.kind === "curso" ? (d.gratis ? `/gratis/${slug}` : `/cursos/${slug}`) : `/produtos/${slug}`);
 
 export const isFree = (p?: ShopProduct) => !!p && p.details?.gratis === true && p.delivery_type === "digital" && !p.coming_soon;
 
