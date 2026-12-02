@@ -189,9 +189,9 @@ export type Database = {
         Relationships: []
       }
       coupons: {
-        Row: { active: boolean; code: string; created_at: string; description: string | null; ends_at: string | null; id: string; kind: string; max_uses: number | null; min_subtotal_cents: number; once_per_customer: boolean; starts_at: string | null; value: number }
-        Insert: { active?: boolean; code: string; created_at?: string; description?: string | null; ends_at?: string | null; id?: string; kind: string; max_uses?: number | null; min_subtotal_cents?: number; once_per_customer?: boolean; starts_at?: string | null; value?: number }
-        Update: { active?: boolean; code?: string; created_at?: string; description?: string | null; ends_at?: string | null; id?: string; kind?: string; max_uses?: number | null; min_subtotal_cents?: number; once_per_customer?: boolean; starts_at?: string | null; value?: number }
+        Row: { active: boolean; code: string; created_at: string; description: string | null; ends_at: string | null; id: string; kind: string; first_order_only: boolean; max_uses: number | null; min_subtotal_cents: number; once_per_customer: boolean; starts_at: string | null; value: number }
+        Insert: { active?: boolean; code: string; created_at?: string; description?: string | null; ends_at?: string | null; id?: string; kind: string; first_order_only?: boolean; max_uses?: number | null; min_subtotal_cents?: number; once_per_customer?: boolean; starts_at?: string | null; value?: number }
+        Update: { active?: boolean; code?: string; created_at?: string; description?: string | null; ends_at?: string | null; id?: string; kind?: string; first_order_only?: boolean; max_uses?: number | null; min_subtotal_cents?: number; once_per_customer?: boolean; starts_at?: string | null; value?: number }
         Relationships: []
       }
       corporate_accounts: {

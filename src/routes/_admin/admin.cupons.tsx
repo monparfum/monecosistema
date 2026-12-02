@@ -81,6 +81,7 @@ function Cupons() {
                     <td className="p-3 text-xs text-muted-foreground">
                       {c.min_subtotal_cents > 0 && <div>Mínimo {formatBRL(c.min_subtotal_cents)}</div>}
                       {c.once_per_customer && <div>1 vez por cliente</div>}
+                      {c.first_order_only && <div>Só na primeira compra</div>}
                       {(c.starts_at || c.ends_at) && <div>{c.starts_at ? new Date(c.starts_at).toLocaleDateString("pt-BR") : "…"} até {c.ends_at ? new Date(c.ends_at).toLocaleDateString("pt-BR") : "…"}</div>}
                     </td>
                     <td className="p-3">{st.uses}{c.max_uses ? ` / ${c.max_uses}` : ""}</td>
@@ -104,6 +105,10 @@ function Cupons() {
 }
 
 const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
+// Regras padrão de um cupom novo: evita cupom eterno e ilimitado esquecido no ar
+const DEFAULT_DAYS = 30;
+const DEFAULT_MAX_USES = 100;
+const defaultEnd = () => new Date(Date.now() + DEFAULT_DAYS * 864e5).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
 function CouponForm({ coupon: c, onClose, onSaved }: { coupon: Coupon | null; onClose: () => void; onSaved: () => void }) {
   const [kind, setKind] = useState(c?.kind ?? "percent");
@@ -122,6 +127,7 @@ function CouponForm({ coupon: c, onClose, onSaved }: { coupon: Coupon | null; on
     const row = {
       code, kind, value, description: s("description") || null, min_subtotal_cents: min ?? 0,
       max_uses: s("max_uses") ? Number(s("max_uses")) : null, once_per_customer: f.get("once") === "on",
+      first_order_only: f.get("first") === "on",
       starts_at: s("starts") ? new Date(s("starts") + "T00:00:00").toISOString() : null,
       ends_at: s("ends") ? new Date(s("ends") + "T23:59:59").toISOString() : null,
       active: f.get("active") === "on",
@@ -148,12 +154,14 @@ function CouponForm({ coupon: c, onClose, onSaved }: { coupon: Coupon | null; on
             </F>
           )}
           <F label="Compra mínima (R$)"><input name="min" inputMode="decimal" defaultValue={c?.min_subtotal_cents ? centsInput(c.min_subtotal_cents) : ""} placeholder="sem mínimo" className={input} /></F>
-          <F label="Limite total de usos"><input name="max_uses" type="number" min={1} defaultValue={c?.max_uses ?? ""} placeholder="ilimitado" className={input} /></F>
+          <F label="Limite total de usos"><input name="max_uses" type="number" min={1} defaultValue={c ? (c.max_uses ?? "") : DEFAULT_MAX_USES} placeholder="ilimitado" className={input} /></F>
           <F label="Começa em"><input name="starts" type="date" defaultValue={toDateInput(c?.starts_at ?? null)} className={input} /></F>
-          <F label="Termina em"><input name="ends" type="date" defaultValue={toDateInput(c?.ends_at ?? null)} className={input} /></F>
+          <F label="Termina em"><input name="ends" type="date" defaultValue={c ? toDateInput(c.ends_at) : defaultEnd()} className={input} /></F>
         </div>
         <F label="Descrição interna"><input name="description" maxLength={200} defaultValue={c?.description ?? ""} placeholder="Ex.: campanha Dia das Mães" className={input} /></F>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="once" defaultChecked={c?.once_per_customer ?? true} /> Cada cliente usa só uma vez</label>
+        {!c && <p className="text-xs text-muted-foreground">Regras padrão já preenchidas: 1 uso por cliente, válido por {DEFAULT_DAYS} dias e até {DEFAULT_MAX_USES} usos. Ajuste se a campanha pedir.</p>}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="once" defaultChecked={c?.once_per_customer ?? true} /> Cada cliente usa só uma vez (confere conta, CPF e e-mail)</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="first" defaultChecked={c?.first_order_only ?? false} /> Só na primeira compra do cliente</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={c?.active ?? true} /> Ativo</label>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="border border-border px-4 py-2 text-xs">Cancelar</button>
