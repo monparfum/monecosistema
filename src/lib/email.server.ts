@@ -42,6 +42,10 @@ const button = (href: string, label: string) =>
   `<p style="margin:28px 0"><a href="${esc(href)}" style="background:#1A1A1A;color:#FAFAF8;text-decoration:none;padding:14px 26px;font-size:13px;letter-spacing:2px;text-transform:uppercase;display:inline-block">${esc(label)}</a></p>`;
 
 export const emails = {
+  invite: (name: string, link: string) => ({
+    subject: "Seu acesso ao sistema MON PARFUM",
+    html: `<p>Olá${name ? `, ${esc(name)}` : ""}!</p><p>Você recebeu acesso ao sistema da MON PARFUM. Clique no botão para criar a sua senha. O login é este e-mail.</p>${button(link, "Criar minha senha")}<p style="font-size:13px;color:#8A8A8A">O link vale por 24 horas e funciona uma vez. Se expirar, peça um novo convite.</p>`,
+  }),
   paid: (orderNumber: string, total: string) => ({
     subject: `Pedido ${orderNumber} confirmado — MON PARFUM`,
     html: `<p style="font-size:22px;font-family:Georgia,serif;color:#1A1A1A;margin:0 0 16px">Merci. Seu pagamento foi confirmado.</p>

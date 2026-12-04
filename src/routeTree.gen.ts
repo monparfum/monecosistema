@@ -27,6 +27,7 @@ import { Route as CadastroRouteImport } from './routes/cadastro'
 import { Route as CarrinhoRouteImport } from './routes/carrinho'
 import { Route as ConteudosRouteImport } from './routes/conteudos'
 import { Route as CorporativoRouteImport } from './routes/corporativo'
+import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
 import { Route as ExperienciasRouteImport } from './routes/experiencias'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MonClubRouteImport } from './routes/mon-club'
@@ -191,6 +192,11 @@ const ConteudosRoute = ConteudosRouteImport.update({
 const CorporativoRoute = CorporativoRouteImport.update({
   id: '/corporativo',
   path: '/corporativo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DefinirSenhaRoute = DefinirSenhaRouteImport.update({
+  id: '/definir-senha',
+  path: '/definir-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExperienciasRoute = ExperienciasRouteImport.update({
@@ -644,6 +650,7 @@ export interface FileRoutesByFullPath {
   '/carrinho': typeof CarrinhoRoute
   '/conteudos': typeof ConteudosRoute
   '/corporativo': typeof CorporativoRoute
+  '/definir-senha': typeof DefinirSenhaRoute
   '/experiencias': typeof ExperienciasRoute
   '/login': typeof LoginRoute
   '/mon-club': typeof MonClubRoute
@@ -739,6 +746,7 @@ export interface FileRoutesByTo {
   '/carrinho': typeof CarrinhoRoute
   '/conteudos': typeof ConteudosRoute
   '/corporativo': typeof CorporativoRoute
+  '/definir-senha': typeof DefinirSenhaRoute
   '/experiencias': typeof ExperienciasRoute
   '/login': typeof LoginRoute
   '/mon-club': typeof MonClubRoute
@@ -843,6 +851,7 @@ export interface FileRoutesById {
   '/carrinho': typeof CarrinhoRoute
   '/conteudos': typeof ConteudosRoute
   '/corporativo': typeof CorporativoRoute
+  '/definir-senha': typeof DefinirSenhaRoute
   '/experiencias': typeof ExperienciasRoute
   '/login': typeof LoginRoute
   '/mon-club': typeof MonClubRoute
@@ -940,6 +949,7 @@ export interface FileRouteTypes {
     | '/carrinho'
     | '/conteudos'
     | '/corporativo'
+    | '/definir-senha'
     | '/experiencias'
     | '/login'
     | '/mon-club'
@@ -1035,6 +1045,7 @@ export interface FileRouteTypes {
     | '/carrinho'
     | '/conteudos'
     | '/corporativo'
+    | '/definir-senha'
     | '/experiencias'
     | '/login'
     | '/mon-club'
@@ -1138,6 +1149,7 @@ export interface FileRouteTypes {
     | '/carrinho'
     | '/conteudos'
     | '/corporativo'
+    | '/definir-senha'
     | '/experiencias'
     | '/login'
     | '/mon-club'
@@ -1242,6 +1254,7 @@ export interface RootRouteChildren {
   CarrinhoRoute: typeof CarrinhoRoute
   ConteudosRoute: typeof ConteudosRoute
   CorporativoRoute: typeof CorporativoRoute
+  DefinirSenhaRoute: typeof DefinirSenhaRoute
   ExperienciasRoute: typeof ExperienciasRoute
   LoginRoute: typeof LoginRoute
   MonClubRoute: typeof MonClubRoute
@@ -1395,6 +1408,13 @@ declare module '@tanstack/react-router' {
       path: '/corporativo'
       fullPath: '/corporativo'
       preLoaderRoute: typeof CorporativoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/definir-senha': {
+      id: '/definir-senha'
+      path: '/definir-senha'
+      fullPath: '/definir-senha'
+      preLoaderRoute: typeof DefinirSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/experiencias': {
@@ -2224,6 +2244,7 @@ const rootRouteChildren: RootRouteChildren = {
   CarrinhoRoute: CarrinhoRoute,
   ConteudosRoute: ConteudosRoute,
   CorporativoRoute: CorporativoRoute,
+  DefinirSenhaRoute: DefinirSenhaRoute,
   ExperienciasRoute: ExperienciasRoute,
   LoginRoute: LoginRoute,
   MonClubRoute: MonClubRoute,

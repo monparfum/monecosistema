@@ -6,6 +6,55 @@ import { SkeletonRow } from "@/components/skeleton-row";
 import { EmptyState } from "@/components/empty-state";
 import { useState } from "react";
 import { toast } from "sonner";
+import { inviteUser } from "@/lib/users.functions";
+
+const ROLE_LABEL: Record<string, string> = { admin: "Administrador (acesso total)", editor: "Editor (site e conteúdo)", reviewer: "Revisor", customer: "Cliente" };
+
+// Convidar por e-mail: cria a conta com o papel escolhido e manda o link para a pessoa criar a senha
+function InviteForm({ onDone }: { onDone: () => void }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      const r = await inviteUser({ data: { email: String(f.get("email")), name: String(f.get("name") ?? ""), role: String(f.get("role")) } });
+      setLink(r.link);
+      toast.success(r.existing ? "Essa pessoa já tinha conta: papel liberado e link de nova senha enviado" : "Convite enviado por e-mail");
+      e.currentTarget.reset();
+      onDone();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="border border-border p-5 space-y-3">
+      <div className="eyebrow">Convidar usuário</div>
+      <form onSubmit={submit} className="grid gap-3 md:grid-cols-[1.2fr_1fr_1fr_auto] items-end">
+        <label className="text-xs space-y-1"><span>E-mail</span><input name="email" type="email" required className="w-full bg-transparent border border-border px-3 py-2 text-sm" /></label>
+        <label className="text-xs space-y-1"><span>Nome</span><input name="name" maxLength={120} className="w-full bg-transparent border border-border px-3 py-2 text-sm" /></label>
+        <label className="text-xs space-y-1"><span>Papel</span>
+          <select name="role" defaultValue="admin" className="w-full bg-transparent border border-border px-3 py-2 text-sm">
+            {ALL_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          </select></label>
+        <button disabled={busy} className="bg-foreground text-background px-5 py-2 text-xs uppercase tracking-[0.15em] disabled:opacity-50">{busy ? "Enviando…" : "Convidar"}</button>
+      </form>
+      <p className="text-[11px] text-muted-foreground">A pessoa recebe um e-mail com o link para criar a senha. O link vale 24 horas e só funciona uma vez.</p>
+      {link && (
+        <div className="space-y-1">
+          <div className="text-xs">Link de acesso (para mandar também pelo WhatsApp):</div>
+          <div className="flex gap-2">
+            <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link de acesso" className="flex-1 min-w-0 bg-transparent border border-border px-3 py-2 text-xs" />
+            <button type="button" className="border border-foreground px-3 text-xs" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link copiado"), () => toast.error("Copie manualmente"))}>Copiar</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const ALL_ROLES = ["admin", "editor", "reviewer", "customer"] as const;
 type Role = typeof ALL_ROLES[number];
@@ -58,6 +107,7 @@ function Users() {
   return (
     <div className="space-y-8 max-w-[1400px]">
       <PageHeader eyebrow="Administração" title="Usuários" description="Toda pessoa com conta. Clique nos papéis para conceder ou revogar." />
+      <InviteForm onDone={() => qc.invalidateQueries({ queryKey: ["adm-users"] })} />
       <div className="border-y border-border py-4">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="w-full bg-transparent border border-border px-3 py-2 text-sm" />
       </div>
